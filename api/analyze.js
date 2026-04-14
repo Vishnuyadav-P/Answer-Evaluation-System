@@ -1,32 +1,25 @@
 /**
  * POST /api/analyze — Analyze reference PDF to detect question count.
  *
- * Quick endpoint: uses PyMuPDF direct text extraction (no OCR),
- * so it returns in under 2 seconds for digital PDFs.
+ * Uses pdf-parse for direct text extraction (instant for digital PDFs).
+ * Falls back to Gemini Vision for handwritten PDFs.
+ *
+ * No Python required — works on Vercel serverless.
  */
 
-const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { formidable } = require('formidable');
 
+const { extractTextFromPDF } = require('../utils/ocr');
+const { detectQuestionCount } = require('../utils/segmentation');
+const { geminiAnalyzeQuestions } = require('../utils/gemini');
+
 module.exports.config = { api: { bodyParser: false } };
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
-
-// Whitelisted env vars for subprocess — do not inherit full process env
-const PYTHON_ENV = {
-  PATH: process.env.PATH || '',
-  HOME: process.env.HOME || '',
-  TEMP: process.env.TEMP || '',
-  TMP: process.env.TMP || '',
-  PYTHONIOENCODING: 'utf-8',
-  PYTHONUNBUFFERED: '1',
-  USE_TF: '0',
-  TF_CPP_MIN_LOG_LEVEL: '3',
-};
 
 function parseForm(req) {
   return new Promise((resolve, reject) => {
@@ -40,35 +33,6 @@ function parseForm(req) {
     form.parse(req, (err, fields, files) => {
       if (err) return reject(err);
       resolve({ files, uploadDir });
-    });
-  });
-}
-
-function runPython(script, args) {
-  return new Promise((resolve, reject) => {
-    const proc = spawn('python', [script, ...args], {
-      cwd: path.join(__dirname, '..', 'ml'),
-      env: PYTHON_ENV,
-    });
-    let stdout = '';
-    let stderr = '';
-    proc.stdout.on('data', (d) => (stdout += d.toString()));
-    proc.stderr.on('data', (d) => (stderr += d.toString()));
-    proc.on('close', (code) => {
-      if (code !== 0) {
-        console.error('[analyze] Python stderr:', stderr);
-        return reject(new Error('Reference analysis failed. Check server logs for details.'));
-      }
-      try {
-        resolve(JSON.parse(stdout));
-      } catch {
-        console.error('[analyze] Unparseable Python output:', stdout.slice(0, 500));
-        reject(new Error('Could not parse analysis output.'));
-      }
-    });
-    proc.on('error', (err) => {
-      console.error('[analyze] Spawn error:', err.message);
-      reject(new Error('Failed to start analysis process.'));
     });
   });
 }
@@ -100,9 +64,34 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Uploaded file is not a valid PDF.' });
     }
 
-    const script = path.join(__dirname, '..', 'ml', 'analyze_reference.py');
-    const result = await runPython(script, [file.filepath]);
-    res.json(result);
+    // Extract text from the PDF
+    const ocrResult = await extractTextFromPDF(file.filepath);
+    const fullText = ocrResult.full_text || '';
+
+    // Detect question count
+    let analysis = detectQuestionCount(fullText);
+
+    // If regex/heuristic detection failed and we have text, try Gemini
+    if (analysis.question_count === null && fullText.length >= 30) {
+      try {
+        const geminiResult = await geminiAnalyzeQuestions(fullText);
+        if (geminiResult.question_count) {
+          analysis = {
+            ...analysis,
+            question_count: geminiResult.question_count,
+            questions: geminiResult.questions || [],
+            method: 'gemini',
+          };
+        }
+      } catch (err) {
+        console.warn('[analyze] Gemini analysis failed:', err.message);
+      }
+    }
+
+    res.json({
+      ...analysis,
+      total_pages: ocrResult.total_pages || 1,
+    });
   } catch (err) {
     console.error('[analyze] Error:', err.message);
     res.status(500).json({ error: err.message || 'Analysis failed.' });

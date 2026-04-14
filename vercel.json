@@ -14,7 +14,31 @@
     }
   ],
   "routes": [
-    { "src": "/api/(.*)", "dest": "/api/$1" },
-    { "src": "/(.*)", "dest": "/$1" }
-  ]
+    {
+      "src": "/api/evaluate",
+      "dest": "/api/evaluate.js",
+      "methods": ["POST", "OPTIONS"]
+    },
+    {
+      "src": "/api/analyze",
+      "dest": "/api/analyze.js",
+      "methods": ["POST", "OPTIONS"]
+    },
+    {
+      "src": "/api/health",
+      "dest": "/api/health.js"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/$1"
+    }
+  ],
+  "functions": {
+    "api/evaluate.js": {
+      "maxDuration": 60
+    },
+    "api/analyze.js": {
+      "maxDuration": 30
+    }
+  }
 }

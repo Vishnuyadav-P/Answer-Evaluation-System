@@ -1,7 +1,7 @@
 {
   "name": "automated-subjective-answer-evaluation",
-  "version": "1.0.0",
-  "description": "AI-driven system for evaluating handwritten subjective answers using OCR, layout detection, and semantic models",
+  "version": "1.1.0",
+  "description": "AI-driven system for evaluating handwritten subjective answers using OCR and Gemini API",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,15 +9,18 @@
     "preview": "vite preview",
     "api:dev": "node api/server.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run api:dev\"",
-    "ml:install": "pip install -r ml/requirements.txt",
+    "vercel-build": "vite build",
     "start": "node api/server.js"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.21.0",
     "chart.js": "^4.4.3",
     "concurrently": "^8.2.2",
     "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "formidable": "^3.5.1",
+    "pdf-parse": "^1.1.1",
     "react": "^18.3.1",
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.3.1",

@@ -1,5 +1,5 @@
 /**
- * POST /api/evaluate — Vercel serverless function
+ * POST /api/evaluate — Serverless function (works on Vercel + local dev)
  *
  * Accepts multipart form data:
  *   - studentFiles        : one or more student answer PDFs
@@ -9,10 +9,11 @@
  *   - questionCount       : number (optional)
  *
  * Uses Server-Sent Events (SSE) so the browser receives live progress
- * updates while Python is processing, eliminating the axios timeout.
+ * updates while processing, eliminating timeout issues.
+ *
+ * All ML processing happens in Node.js via Gemini API — no Python required.
  */
 
-const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -21,26 +22,12 @@ const { formidable } = require('formidable');
 
 const { isValidPdf } = require('../utils/preprocessing');
 const { computeAllScores, computeAnalytics, computeValidationMetrics } = require('../utils/scoring');
+const { evaluateOne, evaluateBatch } = require('../utils/evaluation');
 
 module.exports.config = { api: { bodyParser: false } };
 
-const PYTHON_TIMEOUT_MS = 20 * 60 * 1000; // 20 min hard cap
-const MAX_FILE_SIZE = 20 * 1024 * 1024;   // 20 MB per file
-
-// Allowed env vars passed to Python subprocess — never inherit the full process env
-const PYTHON_ENV = {
-  PATH: process.env.PATH || '',
-  HOME: process.env.HOME || '',
-  TEMP: process.env.TEMP || '',
-  TMP: process.env.TMP || '',
-  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  GEMINI_MODEL: process.env.GEMINI_MODEL || '',
-  PYTHONIOENCODING: 'utf-8',
-  PYTHONUNBUFFERED: '1',
-  USE_TF: '0',
-  TF_CPP_MIN_LOG_LEVEL: '3',
-  TOKENIZERS_PARALLELISM: 'false',
-};
+const EVAL_TIMEOUT_MS = 5 * 60 * 1000; // 5 min hard cap
+const MAX_FILE_SIZE = 20 * 1024 * 1024;  // 20 MB per file
 
 // ── Multipart parser ──────────────────────────────────────────────────
 
@@ -58,44 +45,6 @@ function parseForm(req) {
       if (err) return reject(err);
       resolve({ fields, files, uploadDir });
     });
-  });
-}
-
-// ── Python runner with timeout ────────────────────────────────────────
-
-function runPython(scriptPath, args) {
-  return new Promise((resolve, reject) => {
-    const proc = spawn('python', [scriptPath, ...args], {
-      cwd: path.join(__dirname, '..', 'ml'),
-      env: PYTHON_ENV,
-    });
-
-    const killer = setTimeout(() => {
-      proc.kill('SIGKILL');
-      reject(new Error('Python processing timed out after 20 minutes.'));
-    }, PYTHON_TIMEOUT_MS);
-
-    let stdout = '';
-    let stderr = '';
-    proc.stdout.on('data', (d) => (stdout += d.toString()));
-    proc.stderr.on('data', (d) => (stderr += d.toString()));
-
-    proc.on('close', (code) => {
-      clearTimeout(killer);
-      if (code !== 0 && code !== null) {
-        // Log full error server-side; send generic message to client
-        console.error('[evaluate] Python stderr:', stderr);
-        return reject(new Error('Evaluation processing failed. Check server logs for details.'));
-      }
-      try {
-        resolve(JSON.parse(stdout));
-      } catch {
-        console.error('[evaluate] Unparseable Python output:', stdout.slice(0, 500));
-        reject(new Error('Could not parse evaluation output.'));
-      }
-    });
-
-    proc.on('error', (err) => { clearTimeout(killer); reject(err); });
   });
 }
 
@@ -141,7 +90,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('X-Accel-Buffering', 'no');
 
   // Terminate the SSE connection if processing exceeds hard cap
-  res.setTimeout(PYTHON_TIMEOUT_MS + 60_000);
+  res.setTimeout(EVAL_TIMEOUT_MS + 60_000);
 
   let uploadDir;
   try {
@@ -166,7 +115,7 @@ module.exports = async function handler(req, res) {
       return res.end();
     }
 
-    // Validate PDFs (check magic bytes; do not echo back filenames)
+    // Validate PDFs (check magic bytes)
     for (const f of [...studentFiles, ...referenceFiles]) {
       const buf = fs.readFileSync(f.filepath).slice(0, 5);
       if (buf.toString('ascii') !== '%PDF-') {
@@ -191,16 +140,26 @@ module.exports = async function handler(req, res) {
 
     sseWrite(res, 'progress', { step: 'ml', pct: 30, message: `Running AI evaluation (${evalType} mode)…` });
 
-    // Build Python args: reference, students, then --flags
-    const mlScript = path.join(__dirname, '..', 'ml', 'evaluation.py');
-    const pyArgs = [referencePath, ...studentPaths, '--eval-type', evalType, '--max-marks', String(maxMarksPerQuestion)];
-
-    const pyResult = await runPython(mlScript, pyArgs);
+    // Run evaluation using Node.js + Gemini API (no Python!)
+    let evalResults;
+    if (studentPaths.length === 1) {
+      const result = await evaluateOne(studentPaths[0], referencePath, {
+        evalType,
+        maxMarks: maxMarksPerQuestion,
+      });
+      evalResults = [result];
+    } else {
+      evalResults = await evaluateBatch(studentPaths, referencePath, {
+        evalType,
+        maxMarks: maxMarksPerQuestion,
+        onProgress: (step, pct, msg) => {
+          sseWrite(res, 'progress', { step, pct: 30 + Math.round(pct * 0.55), message: msg });
+        },
+      });
+    }
 
     clearInterval(ping);
     sseWrite(res, 'progress', { step: 'scoring', pct: 85, message: 'Computing scores…' });
-
-    const evalResults = Array.isArray(pyResult) ? pyResult : [pyResult];
 
     const enriched = evalResults.map((result) => {
       if (result.error) return result;
