@@ -24,7 +24,7 @@ const { isValidPdf } = require('../utils/preprocessing');
 const { computeAllScores, computeAnalytics, computeValidationMetrics } = require('../utils/scoring');
 const { evaluateOne, evaluateBatch } = require('../utils/evaluation');
 
-module.exports.config = { api: { bodyParser: false } };
+
 
 const EVAL_TIMEOUT_MS = 5 * 60 * 1000; // 5 min hard cap
 const MAX_FILE_SIZE = 20 * 1024 * 1024;  // 20 MB per file
@@ -74,7 +74,7 @@ function sseWrite(res, event, data) {
 
 // ── Handler ───────────────────────────────────────────────────────────
 
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -224,4 +224,7 @@ module.exports = async function handler(req, res) {
     }
     res.end();
   }
-};
+}
+
+module.exports = handler;
+module.exports.config = { api: { bodyParser: false } };

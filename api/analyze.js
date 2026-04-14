@@ -17,7 +17,7 @@ const { extractTextFromPDF } = require('../utils/ocr');
 const { detectQuestionCount } = require('../utils/segmentation');
 const { geminiAnalyzeQuestions } = require('../utils/gemini');
 
-module.exports.config = { api: { bodyParser: false } };
+
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
@@ -37,7 +37,7 @@ function parseForm(req) {
   });
 }
 
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -100,4 +100,7 @@ module.exports = async function handler(req, res) {
       fs.rmSync(uploadDir, { recursive: true, force: true });
     }
   }
-};
+}
+
+module.exports = handler;
+module.exports.config = { api: { bodyParser: false } };

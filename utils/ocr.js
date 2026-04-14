@@ -17,6 +17,25 @@ const { geminiOCR } = require('./gemini');
 const MIN_DIRECT_TEXT = 50;
 
 /**
+ * Wrapper around pdf-parse that suppresses noisy TrueType font warnings.
+ * pdf-parse's internal PDF.js emits "Warning: TT: undefined function: N"
+ * for certain TrueType fonts — these are harmless and don't affect extraction.
+ */
+async function safePdfParse(buffer) {
+  const originalWarn = console.warn;
+  console.warn = (...args) => {
+    const msg = typeof args[0] === 'string' ? args[0] : '';
+    if (msg.includes('TT: undefined function')) return; // suppress TT font warnings
+    originalWarn.apply(console, args);
+  };
+  try {
+    return await pdfParse(buffer);
+  } finally {
+    console.warn = originalWarn;
+  }
+}
+
+/**
  * Extract text from a PDF file.
  *
  * @param {string} filePath - absolute path to the PDF
@@ -28,7 +47,7 @@ async function extractTextFromPDF(filePath) {
 
   // ── Step 1: Try direct text extraction ──
   try {
-    const parsed = await pdfParse(buffer);
+    const parsed = await safePdfParse(buffer);
     const directText = (parsed.text || '').trim();
 
     if (directText.length >= MIN_DIRECT_TEXT) {
@@ -187,7 +206,7 @@ async function smartExtractText(filePath) {
 
   // Step 1: Try direct extraction
   try {
-    const parsed = await pdfParse(buffer);
+    const parsed = await safePdfParse(buffer);
     const directText = (parsed.text || '').trim();
 
     if (directText.length >= MIN_DIRECT_TEXT) {

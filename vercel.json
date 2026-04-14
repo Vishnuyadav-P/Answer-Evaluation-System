@@ -2,7 +2,15 @@
   "version": 2,
   "builds": [
     {
-      "src": "api/**/*.js",
+      "src": "api/evaluate.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/analyze.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/health.js",
       "use": "@vercel/node"
     },
     {
@@ -14,24 +22,11 @@
     }
   ],
   "routes": [
-    {
-      "src": "/api/evaluate",
-      "dest": "/api/evaluate.js",
-      "methods": ["POST", "OPTIONS"]
-    },
-    {
-      "src": "/api/analyze",
-      "dest": "/api/analyze.js",
-      "methods": ["POST", "OPTIONS"]
-    },
-    {
-      "src": "/api/health",
-      "dest": "/api/health.js"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/$1"
-    }
+    { "src": "/api/evaluate", "dest": "/api/evaluate.js" },
+    { "src": "/api/analyze", "dest": "/api/analyze.js" },
+    { "src": "/api/health", "dest": "/api/health.js" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
   ],
   "functions": {
     "api/evaluate.js": {

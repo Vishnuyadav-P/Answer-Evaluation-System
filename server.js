@@ -8,7 +8,7 @@
 
 // Load .env for local development
 try {
-  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+  require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 } catch {
   // dotenv not installed — env vars must be set manually
 }
@@ -17,9 +17,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
-const evaluateHandler = require('./evaluate');
-const healthHandler = require('./health');
-const analyzeHandler = require('./analyze');
+const evaluateHandler = require('./api/evaluate');
+const healthHandler = require('./api/health');
+const analyzeHandler = require('./api/analyze');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -33,7 +33,7 @@ app.all('/api/analyze', (req, res) => analyzeHandler(req, res));
 app.all('/api/health', (req, res) => healthHandler(req, res));
 
 // Serve static frontend in production
-const distPath = path.join(__dirname, '..', 'dist');
+const distPath = path.join(__dirname, 'dist');
 app.use(express.static(distPath));
 app.get('*', (req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
