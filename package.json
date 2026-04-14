@@ -1,0 +1,37 @@
+{
+  "name": "automated-subjective-answer-evaluation",
+  "version": "1.0.0",
+  "description": "AI-driven system for evaluating handwritten subjective answers using OCR, layout detection, and semantic models",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "api:dev": "node api/server.js",
+    "dev:all": "concurrently \"npm run dev\" \"npm run api:dev\"",
+    "ml:install": "pip install -r ml/requirements.txt",
+    "start": "node api/server.js"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.3",
+    "concurrently": "^8.2.2",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "formidable": "^3.5.1",
+    "react": "^18.3.1",
+    "react-chartjs-2": "^5.2.0",
+    "react-dom": "^18.3.1",
+    "react-dropzone": "^14.2.3",
+    "react-router-dom": "^6.23.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.4",
+    "vite": "^5.3.1"
+  }
+}

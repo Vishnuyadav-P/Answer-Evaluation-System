@@ -1,0 +1,15 @@
+# Core OCR + PDF
+pymupdf>=1.24.0
+Pillow>=10.3.0
+opencv-python>=4.10.0.82
+requests>=2.32.0          # Gemini API HTTP calls
+
+# Semantic evaluation
+sentence-transformers>=3.0.0
+numpy>=1.26.4
+scikit-learn>=1.5.0
+nltk>=3.8.1               # stopwords corpus only
+
+# Optional fallback OCR (used when Gemini API is unavailable)
+# easyocr>=1.7.1
+# pytesseract>=0.3.10

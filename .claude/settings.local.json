@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(npx vite:*)",
+      "Bash(mv postcss.config.js postcss.config.mjs)",
+      "Bash(mv tailwind.config.js tailwind.config.mjs)",
+      "Bash(mv vite.config.js vite.config.mjs)",
+      "Bash(node api/server.js)",
+      "Bash(curl -s http://localhost:3001/api/health)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //PID 28256 //F)",
+      "Bash(node -e ':*)",
+      "Bash(python -c ':*)",
+      "WebSearch",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('ml/ocr.py', doraise=True\\); print\\('ocr.py: OK'\\)\")",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('ml/evaluation.py', doraise=True\\); print\\('evaluation.py: OK'\\)\")",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('test_model.py', doraise=True\\); print\\('test_model.py: OK'\\)\")",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('setup_openrouter.py', doraise=True\\); print\\('setup_openrouter.py: OK'\\)\")",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('setup_wizard.py', doraise=True\\); print\\('setup_wizard.py: OK'\\)\")",
+      "Bash(python -c \"import py_compile; py_compile.compile\\('ml/ocr.py', doraise=True\\); print\\('OK'\\)\")",
+      "WebFetch(domain:ai.google.dev)",
+      "Bash(grep -iE \"\\\\.\\(md|txt|json\\)$\")",
+      "Bash(node -e \"require\\('./utils/scoring'\\); console.log\\('scoring.js: OK'\\)\")",
+      "Bash(npx -y acorn --ecma2020 --module client/src/components/ExportButtons.jsx)",
+      "Bash(node -e \"try { require\\('fs'\\).readFileSync\\('client/src/components/ExportButtons.jsx','utf8'\\); console.log\\('ExportButtons.jsx: readable'\\) } catch\\(e\\) { console.log\\(e.message\\) }\")",
+      "Bash(grep -E \"\\\\.\\(md|txt\\)$|^d\")"
+    ]
+  }
+}
