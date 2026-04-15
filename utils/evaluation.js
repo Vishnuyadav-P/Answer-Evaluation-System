@@ -139,14 +139,14 @@ async function evaluateOne(studentPdfPath, referencePdfPath, {
   t = Date.now();
   if (onProgress) onProgress('semantic', 50, `Running AI evaluation (${evalType} mode)...`);
 
-  let semanticScores = [];
+  let semanticResults = [];
   if (pairs.length > 0) {
     try {
-      semanticScores = await geminiEvaluate(pairs, evalType);
+      semanticResults = await geminiEvaluate(pairs, evalType);
     } catch (err) {
       console.error('[evaluation] Gemini evaluation failed:', err.message);
-      // Fallback: use 0.5 for all
-      semanticScores = pairs.map(() => 0.5);
+      // Fallback: use 0.5 for all with no feedback
+      semanticResults = pairs.map(() => ({ score: 0.5, feedback: '' }));
     }
   }
   timings.semantic_ms = Date.now() - t;
@@ -163,7 +163,9 @@ async function evaluateOne(studentPdfPath, referencePdfPath, {
     const stuText = studentTexts[i];
     const refText = referenceTexts[i];
     const refKw = extractKeywords(refText);
-    const sem = semanticScores[i] || 0;
+    const semResult = semanticResults[i] || { score: 0, feedback: '' };
+    const sem = semResult.score || 0;
+    const aiFeedback = semResult.feedback || '';
     const kw = keywordCoverageScore(stuText, refKw);
     const comp = completenessScore(stuText, refText);
     const score = hybridScore(sem, kw, comp, evalType);
@@ -187,6 +189,7 @@ async function evaluateOne(studentPdfPath, referencePdfPath, {
       needs_review: needsReview,
       score_out_of_max: qScore,
       max_marks: maxMarks,
+      feedback: aiFeedback,
     });
   }
   timings.scoring_ms = Date.now() - t;

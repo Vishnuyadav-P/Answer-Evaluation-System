@@ -118,6 +118,19 @@ export default function QuestionDetail({ question, index }) {
             </div>
           </div>
 
+          {/* AI Feedback */}
+          {q.feedback && (
+            <div className="rounded-lg border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 p-4">
+              <div className="mb-2 flex items-center gap-2">
+                <svg className="h-4 w-4 text-indigo-500" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2L14.09 8.26L20 9.27L15.55 13.97L16.91 20L12 16.9L7.09 20L8.45 13.97L4 9.27L9.91 8.26L12 2Z" />
+                </svg>
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">AI Feedback</p>
+              </div>
+              <p className="text-sm leading-relaxed text-gray-700">{q.feedback}</p>
+            </div>
+          )}
+
           {/* Keywords */}
           {q.referenceKeywords?.length > 0 && (
             <div>

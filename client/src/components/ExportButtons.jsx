@@ -81,10 +81,40 @@ function buildWorkbook(results, fileGroups, maxMarks) {
   const ws2 = XLSX.utils.aoa_to_sheet(summaryData);
   ws2['!cols'] = [{ wch: 22 }, { wch: 12 }];
 
+  // ────────────────────── Sheet 3: Detailed Feedback ────────────────
+  const hasFeedback = valid.some((r) =>
+    (r.questions || []).some((q) => q.feedback)
+  );
+
+  let ws3 = null;
+  if (hasFeedback) {
+    const fbHeaders = ['Student', 'Question', 'Score', 'Grade', 'AI Feedback'];
+    const fbRows = [];
+    for (const r of valid) {
+      const name = r.studentFile || 'Unknown';
+      for (const q of (r.questions || [])) {
+        if (q.feedback) {
+          fbRows.push([
+            name,
+            `Q${q.questionNumber}`,
+            `${q.scoreOutOfMax ?? q.scoreOutOf10 ?? 0}/${q.maxMarks || perQ}`,
+            q.grade || '',
+            q.feedback,
+          ]);
+        }
+      }
+    }
+    if (fbRows.length) {
+      ws3 = XLSX.utils.aoa_to_sheet([fbHeaders, ...fbRows]);
+      ws3['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 80 }];
+    }
+  }
+
   // ────────────────────── Build workbook ────────────────────────────
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws1, 'Student Results');
   XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
+  if (ws3) XLSX.utils.book_append_sheet(wb, ws3, 'Detailed Feedback');
   return wb;
 }
 

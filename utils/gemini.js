@@ -100,13 +100,13 @@ async function geminiOCR(imageBuffer, mimeType = 'image/jpeg') {
 
 /**
  * Use Gemini to evaluate student answers against reference answers.
- * Returns an array of similarity scores (0–1) for each question.
+ * Returns an array of objects with similarity scores (0–1) and detailed feedback.
  *
  * Sends all Q&A pairs in a single prompt to minimize API calls.
  *
  * @param {Array<{student: string, reference: string}>} pairs
  * @param {string} evalType - 'liberal' | 'normal' | 'strict'
- * @returns {Promise<number[]>} similarity scores
+ * @returns {Promise<Array<{score: number, feedback: string}>>} scores and feedback
  */
 async function geminiEvaluate(pairs, evalType = 'normal') {
   if (!pairs.length) return [];
@@ -129,7 +129,9 @@ async function geminiEvaluate(pairs, evalType = 'normal') {
 Evaluation Mode: ${evalType.toUpperCase()}
 ${modeInstructions[evalType] || modeInstructions.normal}
 
-Compare each student answer against its reference answer and assign a semantic similarity score from 0.0 to 1.0.
+Compare each student answer against its reference answer and:
+1. Assign a semantic similarity score from 0.0 to 1.0
+2. Provide brief, constructive feedback explaining the score
 
 Scoring guidelines:
 - 0.9–1.0: Excellent — covers all key concepts, accurate and complete
@@ -138,18 +140,26 @@ Scoring guidelines:
 - 0.3–0.49: Weak — minimal relevant content, major gaps
 - 0.0–0.29: Poor — irrelevant, incorrect, or mostly empty
 
+Feedback guidelines:
+- Start with what the student got right (strengths)
+- Then mention what was missed or incorrect (areas for improvement)
+- Be specific — name the concepts, terms, or points that were covered or missing
+- Keep each feedback to 2-3 sentences max
+- Be encouraging but honest
+
 ${pairsText}
 
-RESPOND WITH ONLY a JSON array of numbers (the similarity scores), one per question.
-Example for 3 questions: [0.85, 0.62, 0.91]
+RESPOND WITH ONLY a JSON array of objects, one per question.
+Example for 3 questions:
+[{"score":0.85,"feedback":"Correctly explained the concept of osmosis and its role in cells. Minor gap: did not mention the semipermeable membrane."},{"score":0.62,"feedback":"Partially covered the topic. Mentioned evaporation but missed condensation and precipitation steps in the water cycle."},{"score":0.91,"feedback":"Excellent answer covering all key points including definition, examples, and applications."}]
 Do not include any other text, explanation, or markdown formatting.`;
 
   const result = await withRetry(() =>
     model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.0,
-        maxOutputTokens: 512,
+        temperature: 0.1,
+        maxOutputTokens: 2048,
       },
     })
   );
@@ -160,25 +170,38 @@ Do not include any other text, explanation, or markdown formatting.`;
   try {
     // Handle cases where Gemini wraps in markdown code block
     const cleaned = responseText.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '').trim();
-    const scores = JSON.parse(cleaned);
-    if (!Array.isArray(scores)) throw new Error('Not an array');
+    const parsed = JSON.parse(cleaned);
+    if (!Array.isArray(parsed)) throw new Error('Not an array');
 
-    return scores.map((s) => {
-      const num = Number(s);
-      return Math.max(0, Math.min(1, isNaN(num) ? 0 : Math.round(num * 10000) / 10000));
+    return parsed.map((item) => {
+      // Handle both new format {score, feedback} and old format (plain number)
+      if (typeof item === 'number') {
+        return {
+          score: Math.max(0, Math.min(1, isNaN(item) ? 0 : Math.round(item * 10000) / 10000)),
+          feedback: '',
+        };
+      }
+      const num = Number(item.score ?? item);
+      return {
+        score: Math.max(0, Math.min(1, isNaN(num) ? 0 : Math.round(num * 10000) / 10000)),
+        feedback: (item.feedback || '').trim(),
+      };
     });
   } catch (parseErr) {
-    console.error('[gemini] Failed to parse evaluation response:', responseText.slice(0, 200));
+    console.error('[gemini] Failed to parse evaluation response:', responseText.slice(0, 300));
 
     // Fallback: try to extract numbers from the text
     const nums = responseText.match(/\d+\.\d+/g);
     if (nums && nums.length === pairs.length) {
-      return nums.map((n) => Math.max(0, Math.min(1, parseFloat(n))));
+      return nums.map((n) => ({
+        score: Math.max(0, Math.min(1, parseFloat(n))),
+        feedback: '',
+      }));
     }
 
     // Return neutral scores as last resort
     console.warn('[gemini] Using fallback scores (0.5) for all questions');
-    return pairs.map(() => 0.5);
+    return pairs.map(() => ({ score: 0.5, feedback: 'Unable to generate feedback — evaluation ran in fallback mode.' }));
   }
 }
 

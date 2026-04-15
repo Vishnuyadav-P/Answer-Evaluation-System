@@ -172,6 +172,7 @@ async function handler(req, res) {
           semanticSimilarity: q.semantic_similarity,
           confidence: q.confidence,
           needsReview: q.needs_review,
+          feedback: q.feedback || '',
         })),
         maxMarksPerQuestion
       );
