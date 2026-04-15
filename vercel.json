@@ -1,39 +1,36 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "api/evaluate.js",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "api/analyze.js",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "api/health.js",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "package.json",
-      "use": "@vercel/static-build",
-      "config": {
-        "distDir": "dist"
-      }
-    }
-  ],
-  "routes": [
-    { "src": "/api/evaluate", "dest": "/api/evaluate.js" },
-    { "src": "/api/analyze", "dest": "/api/analyze.js" },
-    { "src": "/api/health", "dest": "/api/health.js" },
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
-  ],
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "dist",
   "functions": {
     "api/evaluate.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "utils/**"
     },
     "api/analyze.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "utils/**"
+    },
+    "api/health.js": {
+      "includeFiles": "utils/**"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/evaluate", "destination": "/api/evaluate" },
+    { "source": "/api/analyze", "destination": "/api/analyze" },
+    { "source": "/api/health", "destination": "/api/health" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type" }
+      ]
+    }
+  ]
 }

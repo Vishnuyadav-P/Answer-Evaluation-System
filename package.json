@@ -3,13 +3,16 @@
   "version": "1.1.0",
   "description": "AI-driven system for evaluating handwritten subjective answers using OCR and Gemini API",
   "private": true,
+  "engines": {
+    "node": ">=18.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "api:dev": "node server.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run api:dev\"",
-    "vercel-build": "vite build",
+    "vercel-build": "vite build --config vite.config.mjs",
     "start": "node server.js"
   },
   "dependencies": {

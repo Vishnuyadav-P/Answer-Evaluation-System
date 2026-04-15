@@ -1,0 +1,14 @@
+# Python ML files (not used in production — replaced by Gemini API)
+ml/
+__pycache__/
+*.py
+*.pyc
+
+# Dev files
+.env
+.env.local
+.git
+.vscode
+.idea
+*.md
+server.js
